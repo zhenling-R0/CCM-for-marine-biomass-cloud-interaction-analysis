@@ -152,8 +152,3 @@ save(lib_n, E_smapc, sd_data_cloud_chl, standard_nonlinear_data,
 ##### best theta for estimating causal effects
 save(best_theta_CHL, best_theta_Nd, file = "data file path/best_theta.RData")
 
-
-
-
-
-
