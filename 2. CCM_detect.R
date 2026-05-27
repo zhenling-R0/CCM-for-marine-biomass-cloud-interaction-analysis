@@ -16,9 +16,8 @@ num_sample=100
 num_surr=100
 
 
-#读取数据
-
-load("/share/home/zhenl/CCM/Dataset/predata_for_CCM_sciadv_range_new.RData")
+##### load data
+load("data file path/predata_for_CCM_data.RData")
 
 
 ################################################################# surrogate data ###############################################################
@@ -53,20 +52,15 @@ fn_surr_data=function(data,id,plts, tp_value){
 
 
 
-#加载数据
+##### load data
 df_smapc = standard_nonlinear_data
 
 
-# 加载生成surrogate数据的变量（扣除果变量）
+##### load data to output surrogate data (delete response variable)
 dfB_smapc <- df_smapc %>% dplyr::select(-c('Nd'))
 
 
-
-################################################################ surrugate CCM ####################################################################################
-
-
-#CCM 寻tp
-
+##### Function: CCM test with surrogate test
 fn_surr_ccm=function(data,id,x,y,tp_value){
   
   df=data %>%
@@ -98,7 +92,7 @@ fn_surr_ccm=function(data,id,x,y,tp_value){
                   random=T,
                   sample = num_sample,
                   seed=2024)
-    col = paste(y, ":", targetCol, sep = "")  #串联两个字符
+    col = paste(y, ":", targetCol, sep = "") 
     dat=ccm_out %>% dplyr::select(LibSize,col)
     names(dat)=c("lib","rho")
     test1=mutate(dat,i=i,dis=y,plt=x,E=E,
@@ -110,7 +104,7 @@ fn_surr_ccm=function(data,id,x,y,tp_value){
 }
 
 
-
+##### according the grid cells output results
 group_info <- unique(df_smapc$group_id)
 
 for(group in group_info){
@@ -125,13 +119,13 @@ plist=list(data=list(A_data),
            tp_value=-2:2) %>% cross_df()
 
 
-#原始数据+surrogate数据的结果
+##### results including raw data result and surrogate data results
 
 cl <- makeCluster(cores[1],type = core_type)
 registerDoParallel(cl)
 
 
-output_path <- "/share/home/zhenl/CCM/CCM_results/obs_1323/"
+output_path <- "CCM results save path/obs/"
 
 ccm_out=foreach(j = 1:nrow(plist),
                 .packages = c("rEDM","tidyverse"),
