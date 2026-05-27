@@ -1,7 +1,5 @@
 
-
-
-# packages
+##### packages
 packages=c('tidyverse','knitr','lubridate','rEDM',
            'doParallel','foreach','ggplot2', 'ggpubr', 'ggthemes', 'cowplot',
             'patchwork', 'grid', 'gridExtra','maps', 'scales', 'ggridges')
@@ -18,45 +16,38 @@ num_sample=100
 num_surr=100
 
 
-#读取数据
-
-load("/share/home/zhenl/CCM/Dataset/CHL_Nd_ocean_fulldata_sciadv_range_new.RData")
-
-
-
-#处理数据
+##### load data
+load("your file path/Dataset_names.RData")
 
 df <- CHL_Nd_ocean_fulldata_new 
-
-
-#cloud为果
 dfA=df
 
-## normalization of variables 标准化
+
+##### normalization of variables 
 normFunc=function(x){(x-mean(x, na.rm = T))/sd(x, na.rm = T)}
 
 df_smapc=dfA %>% dplyr::group_by(group_id) %>%
   mutate_at(5:ncol(.),normFunc) %>%
   ungroup()
 
-# 加载云相关数据
 
-df <- dfA
-
-# normalization of variables 标准化
+##### filter cloud properties data
 dfB=df
+
+
+##### normalization of variables
 dfB_smapc=dfB %>% dplyr::group_by(group_id) %>%
   mutate_at(5:ncol(.),normFunc) %>%
   ungroup()
 
-#选择变量用于计算theta值
+
+##### select variables for calculating theta
 df_cloud_chl <- dfB_smapc %>% 
   mutate_at(vars(mean_chl_a,Nd), ~{attributes(.) <- NULL; .}) %>%
-  gather(key, value, -c(date, lon_bin, lat_bin,group_id))  #转为长表格
+  gather(key, value, -c(date, lon_bin, lat_bin,group_id))  
 
 
-
-#计算有效数据量,并计算lib和pred的取值
+##### Function: Calculating Libsize
 fn_n_lib = function(data, id){
   
   df = data %>%
@@ -78,7 +69,7 @@ plist=list(data=list(df_smapc), id=unique(dfA$group_id)) %>%
 lib_n=plist %>% pmap_df(fn_n_lib)
 
 
-#E
+##### Function: Determine optimal E for the system by each grid cell
 fn_E_smapc=function(data,id,y){
   
   df=data %>%
@@ -110,56 +101,57 @@ fn_E_smapc=function(data,id,y){
 plist=list(data=list(df_smapc),y=c('mean_chl_a', 'Nd'), id=unique(dfA$group_id)) %>%
   cross_df()
 
-#全区域E值输出（范围：1-20）
 E_smapc_out=plist %>% pmap_df(fn_E_smapc)
 
-#选出2-6中的最大E值 cloud_top_temperature
 E_smapc =E_smapc_out %>% filter(E %in% 2:9) %>%
   group_by(dis, id) %>%
   filter(rho==max(rho))  %>%
   filter(rho>0) %>%
   as.data.frame() 
 
-
 useful_E_smpac_info <- distinct(E_smapc, dis, id)
 useful_E_smpac_info <- rename(useful_E_smpac_info, key = dis)
 useful_E_smpac_info <- rename(useful_E_smpac_info, group_id = id)
 
 
+##### filter data for generating surrogate data
 df_cloud_chl_part <- semi_join(df_cloud_chl, useful_E_smpac_info, by = c("group_id", "key"))
 
 
+##### Generate seasonal surrugate data
+
+##### Function: calculate spar values for independent variables. Estimate the smooth splines to indicate potential seasonal patterns.
 fn_id_spar=function(id,keys){
   
-  #splineres函数用于计算去除一个元素i后mod预测结果和实际观测值的误差平方和
+  #splineres
   splineres <- function(spar){
-    res <- rep(0, length(x)) #构建初始向量，长度与输入变量x一致
+    res <- rep(0, length(x)) 
     for (i in 1:length(x)){
-      mod <- smooth.spline(x[-i], y[-i], spar = spar) #排除一个元素i，构建样条模型
-      res[i] <- predict(mod, x[i])$y - y[i]  #将样条模型mod的运算结果减去实际观测值，得到误差
+      mod <- smooth.spline(x[-i], y[-i], spar = spar) 
+      res[i] <- predict(mod, x[i])$y - y[i] 
     }
     return(sum(res^2))
   }
   
-  #选择df_cloud/df_chl数据中符合条件的date  
+ 
   x=df_cloud_chl_part %>% ungroup() %>%
     filter(group_id==id & key==keys) %>%
     arrange(date) %>%
     dplyr::select(date) %>% pull() %>% as.numeric()
   
-  #选择df_cloud/df_chl数据中符合条件的value  
+ 
   y=df_cloud_chl_part %>% ungroup() %>%
     filter(group_id==id & key==keys) %>%
     arrange(date) %>%
     dplyr::select(value)  %>% pull() %>% as.numeric() 
   
-  #设定平滑参数值，范围为：0-1.5，间隔为0.1  
+   
   spars <- seq(0, 1.5, by = 0.1)
   
-  #构建初始向量ss，长度和spars【平滑参数值】长度一致
+ 
   ss <- rep(0, length(spars))
   
-  #计算0-1.5【间隔0.1】的参数下，样条平方误差的最小值对应的参数（spar）  
+  
   ss=foreach(i = 1:length(spars),
              # .packages = c("rEDM","tidyverse"),
              # .export=c('num_sample','num_surr'),
@@ -173,21 +165,22 @@ fn_id_spar=function(id,keys){
   data.frame(group_id=id,plt=keys,spar)
 }
 
-
 plist <- rename(useful_E_smpac_info, id = group_id, keys=key)
-
 
 cl <- makeCluster(cores[1],type = core_type)
 registerDoParallel(cl)
-cloud_chl_spar=plist %>% pmap_df(fn_id_spar) #不同云参数在每个网格点的最优spar参数值
+
+cloud_chl_spar=plist %>% pmap_df(fn_id_spar) 
+
 stopCluster(cl)
 
 
+##### Calculate alpha：the additive noise
 yearmonth_anom <- function(t,x,spars){
   # t: date formatted with POSIXt
   # x: time-series values to compute seasonal mean and anomaly
-  dmon <- as.numeric(strftime(t, format = "%m"))  #提取一年中的第几个月
-  I_use <- which(!is.na(x))  #筛选出非缺失值的索引向量
+  dmon <- as.numeric(strftime(t, format = "%m"))  
+  I_use <- which(!is.na(x))  
   
   # create time indices to use for smoothing, replicating data to "wrap around"
   dmon_sm <- rep(dmon[I_use],3) + rep(c(-7,0,7),each=length(I_use))  
@@ -226,13 +219,13 @@ fn_anomaly=function(id,plts){
 
 plist <- rename(useful_E_smpac_info, id = group_id, plts=key)
 
-sd_data_cloud_chl=plist %>% pmap_df(fn_anomaly)  #同时迭代多个参数，并将结果储存为数据框
+sd_data_cloud_chl=plist %>% pmap_df(fn_anomaly) 
 
 
 
-##################################################################### 数据筛选（E有效组） ########################################################################
+##################################################################### Filter valid E ########################################################################
 
-#filter feature group
+##### filter feature group
 chl_info <- useful_E_smpac_info %>% filter(key=="mean_chl_a")
 Nd_info <- useful_E_smpac_info %>% filter(key=="Nd")
 
@@ -243,6 +236,6 @@ Nd_group <- df_smapc %>% semi_join(Nd_info, by = "group_id") %>% dplyr::select("
 
 
 save(lib_n, E_smapc, df_cloud_chl_part, sd_data_cloud_chl, df_smapc, useful_E_smpac_info, chl_group,Nd_group,
-     file = "/share/home/zhenl/CCM/Dataset/predata for nonlinearity CHL and Nd_sciadv_range_new_filterSAZ.RData")
+     file = "save data file path/predata for nonlinearity data.RData")
 
 
