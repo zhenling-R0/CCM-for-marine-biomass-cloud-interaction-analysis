@@ -1,5 +1,5 @@
 
-# packages
+##### packages
 packages=c('tidyverse','knitr','lubridate','rEDM',
            'doParallel','foreach','ggplot2', 'ggpubr', 'ggthemes', 'cowplot',
            'patchwork', 'grid', 'gridExtra','maps', 'scales', 'ggridges')
@@ -16,10 +16,9 @@ num_sample=100
 num_surr=100
 
 
-#指定文件夹路径
-smap_RData_path <- "/share/home/zhenl/CCM/CCM_results/S_map/CHL_affect_Nd"
+##### calculating the mean causal effect, which estimated by multivariate S-map
+smap_RData_path <- "S_map_save_path/CHL_affect_Nd"
 
-# 获取所有NC文件的列表
 smap_RData_files <- list.files(smap_RData_path, pattern = "\\.RData$", full.names = TRUE)
   
 positive_values <- list()
@@ -27,23 +26,17 @@ negative_values <- list()
 mean_medium_values <- list()
 
 
-
-#######################################################################  一对一变量  ###############################################################################################
-
-#历遍文件
-
+##### integrated results
 for(num in seq_along(smap_RData_files)){
   
   load(smap_RData_files[num])
   
   
-  #筛选正负值数据集
   positive_data = C_out  %>% filter(effect > 0)
   negative_data = C_out  %>% filter(effect < 0)
   
   
-  #计算均值，中位数
-  
+  # calculating the mean values and median values
   mean_medium_data = C_out %>% group_by(tp_value) %>%
     summarise(mean_effect = mean(effect, na.rm = TRUE),
               medium_effect = median(effect, na.rm = TRUE),
@@ -52,8 +45,6 @@ for(num in seq_along(smap_RData_files)){
               .groups = "drop")
 
 
-  
-  #导入列表
   positive_values[[num]] <- positive_data
   negative_values[[num]] <- negative_data
   mean_medium_values[[num]] <- mean_medium_data
@@ -67,6 +58,6 @@ CHL_effect_Nd_mean <- bind_rows(mean_medium_values)
 
 
 save(CHL_effect_Nd_positive, CHL_effect_Nd_negative, CHL_effect_Nd_mean, 
-     file = "/share/home/zhenl/CCM/CCM_results/S_map/CHL_affects_Nd_smap_sciadv_range new.RData")
+     file = "S_map_save_path/CHL_affects_Nd_smap_all.RData")
 
 
