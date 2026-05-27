@@ -1,5 +1,5 @@
 
-# packages
+##### packages
 packages=c('tidyverse','knitr','lubridate','rEDM',
            'doParallel','foreach','ggplot2', 'ggpubr', 'ggthemes', 'cowplot',
            'patchwork', 'grid', 'gridExtra','maps', 'scales', 'ggridges')
@@ -7,7 +7,7 @@ packages=c('tidyverse','knitr','lubridate','rEDM',
 lapply(packages, require, character.only=T)
 
 
-# parallel computing parameters
+##### parallel computing parameters
 cores_all=detectCores()
 cores=ifelse(cores_all<9,4,cores_all)
 core_type='PSOCK'
@@ -16,35 +16,32 @@ num_sample=100
 num_surr=100
 
 
-#指定文件夹路径
-RData_path <- "/share/home/zhenl/CCM/CCM_results/obs_1323"
+##### Filter grid cells which pass CCM test and significant
+RData_path <- "CCM results save path/obs"
 
-# 获取所有NC文件的列表
 RData_files <- list.files(RData_path, pattern = "\\.RData$", full.names = TRUE)
   
 sig_results <- list()
 
-
-#历遍文件
   
 for(num in seq_along(RData_files)){
     
     load(RData_files[num])
     
-    #原始数据和surrogate data数据结果
+    # separate raw data result and surrogate data results
     ccm_out_raw = ccm_out  %>% filter(i==1)
     ccm_out_surr = ccm_out %>% filter(!i==1)
     
-    #原始数据和surrogate data数据结果筛选
+    
     ccm_out_raw_final <- ccm_out_raw %>%
       as.data.frame() %>% group_by(group_id, dis, plt, tp_value) %>% dplyr::mutate(delta_rho = rho[which(lib==max(lib))] - rho[which(lib==min(lib))])
     
     ccm_out_surr_final <- ccm_out_surr %>% as.data.frame() 
     
     surr_95th <- ccm_out_surr_final %>%  group_by(lib,plt,group_id, tp_value) %>% arrange(rho) %>% dplyr::slice(ceiling(n() * 0.95)) %>% as.data.frame()
-    
-    #显著性检验
-    
+
+           
+    # seasonal significant test
     ccm_rawe_result_delta_rho <- ccm_out_raw_final %>% filter(delta_rho > 0)
     
     ccm_result_sig_surr <- surr_95th %>% dplyr::group_by(group_id, plt, tp_value) %>% dplyr::mutate(surr_rho = max(rho)) %>% ungroup()
@@ -67,11 +64,8 @@ for(num in seq_along(RData_files)){
 CHL_cause_Nd_sig <- bind_rows(sig_results)
 
 
-
 ##### tp filter: max_rho in which tp values
-
 tp_results <- list()
-
 
 for(num in seq_along(RData_files)){
   
@@ -95,13 +89,11 @@ CHL_cause_Nd_best_tp <- bind_rows(tp_results)
 CHL_cause_Nd_best_tp_final <- CHL_cause_Nd_best_tp %>% filter(tp_value <= 0)
 
 
-
-##### ccm group for significant and tp<=0
-
+##### CCM group for significant and tp<=0
 CHL_cause_Nd_group <- inner_join(CHL_cause_Nd_sig, CHL_cause_Nd_best_tp_final, by =c("group_id", "dis", "plt", "delta_rho", "tp_value"))
 
 
-save(CHL_cause_Nd_group, file = "/share/home/zhenl/CCM/CCM_results/significant group CHL cause Nd and best tp sciadv range new filterSAZ.RData")
+save(CHL_cause_Nd_group, file = "CCM_results_save_path/significant group CHL cause Nd and best tp data.RData")
 
 
 
