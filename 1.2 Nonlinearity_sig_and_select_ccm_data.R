@@ -16,14 +16,13 @@ num_sample=100
 num_surr=100
 
 
-load("/share/home/zhenl/CCM/Dataset/predata for nonlinearity CHL and Nd_sciadv_range_new_filterSAZ.RData")
+##### load data
+load("save data file path/predata for nonlinearity data.RData")
 
 
-############################################################ 筛选出significant and  seasonal group ##################################################
+##### Filter grid cells which pass the Nonlinearity test & Filter best theta: prepare for estimating causal effects by multivariate S-map
+RData_path_chl <- "nonlinearity results file path/CHL/"  # changes according to the RData file names
 
-RData_path_chl <- "/share/home/zhenl/CCM/nonlinearity/CHL/"
-
-# 获取所有NC文件的列表
 chl_RData_files <- list.files(RData_path_chl, pattern = "\\.RData$", full.names = TRUE)
 
 chl_nonlinear_sig_results <- list()
@@ -31,7 +30,6 @@ chl_theta_results <- list()
 
 
 for(num in seq_along(chl_RData_files)){
-  
   
   load(chl_RData_files[num])
   
@@ -75,15 +73,15 @@ for(num in seq_along(chl_RData_files)){
 }
 
 
-
+##### grid cell's data show significant nonlinearity
 standard_CHL_data <- bind_rows(chl_nonlinear_sig_results)
 best_theta_CHL <- bind_rows(chl_theta_results)
 
 
 
-RData_path_Nd <- "/share/home/zhenl/CCM/nonlinearity/Nd/"
+RData_path_Nd <- "nonlinearity results file path/Nd/"
 
-# 获取所有NC文件的列表
+##### other variable: Nd
 Nd_RData_files <- list.files(RData_path_Nd, pattern = "\\.RData$", full.names = TRUE)
 
 Nd_nonlinear_sig_results <- list()
@@ -148,11 +146,11 @@ standard_nonlinear_data <- df_smapc %>% filter(group_id %in% nonlinear_test_info
 
 
 save(lib_n, E_smapc, sd_data_cloud_chl, standard_nonlinear_data,
-     file = "/share/home/zhenl/CCM/Dataset/predata_for_CCM_sciadv_range_new.RData")
+     file = "data file path/predata_for_CCM_data.RData")
 
 
-
-save(best_theta_CHL, best_theta_Nd, file = "/share/home/zhenl/CCM/Dataset/best_theta_result_sciadv_range_new.RData")
+##### best theta for estimating causal effects
+save(best_theta_CHL, best_theta_Nd, file = "data file path/best_theta.RData")
 
 
 
