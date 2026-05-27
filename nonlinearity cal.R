@@ -1,5 +1,5 @@
 
-# packages
+##### packages
 packages=c('tidyverse','knitr','lubridate','rEDM',
            'doParallel','foreach','ggplot2', 'ggpubr', 'ggthemes', 'cowplot',
            'patchwork', 'grid', 'gridExtra','maps', 'scales', 'ggridges')
@@ -16,15 +16,15 @@ num_sample=100
 num_surr=100
 
 
-#读取数据
+##### load data
 
-load("/share/home/zhenl/CCM/Dataset/predata for nonlinearity CHL and Nd_sciadv_range_new_filterSAZ.RData")
+load("your data file path.RData")
 
 
 
-#################################################################### S-map 检验非线性 #############################################################################
+#################################################################### S-map nonlinearity test #############################################################################
 
-#surrogate data
+##### surrogate data
 
 fn_surr_data=function(data,id,plts, tp_value){
   df=data %>%
@@ -126,7 +126,7 @@ for (group in group_info) {
   cl <- makeCluster(cores[1],type = core_type)
   registerDoParallel(cl)
   
-  output_path <- "/share/home/zhenl/CCM/nonlinearity/CHL/"
+  output_path <- "/CCM/nonlinearity/CHL/"
   
   #将寻theta函数历遍全数据
   theta_out=foreach(j = 1:nrow(plist),
