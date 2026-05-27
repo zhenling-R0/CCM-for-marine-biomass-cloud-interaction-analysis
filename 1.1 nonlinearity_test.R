@@ -18,14 +18,14 @@ num_surr=100
 
 ##### load data
 
-load("your data file path.RData")
+load("save data file path/predata for nonlinearity data.RData")
 
 
 
 #################################################################### S-map nonlinearity test #############################################################################
 
-##### surrogate data
 
+##### surrogate data
 fn_surr_data=function(data,id,plts, tp_value){
   df=data %>%
     filter(group_id==id) %>%
@@ -52,7 +52,7 @@ fn_surr_data=function(data,id,plts, tp_value){
 }
 
 
-
+##### Function: Nonlinearity test by S-map with seasonal surrogate data
 fn_theta_justY_surr=function(data, id, dis, theta){
   
   E=E_smapc[E_smapc[,'id']==id & E_smapc[,'dis']==dis,'E']
@@ -108,11 +108,10 @@ fn_theta_justY_surr=function(data, id, dis, theta){
 }
 
 
-
+#according the grid cells output results: Taking Chl-a as an example, if the variables are changed, the corresponding dataset (e.g., df = chl_group/Nd_group/your_data), dis, output file_name, and the output_path should be modified.
 group_info <- unique(chl_group$group_id)
 
 for (group in group_info) {
-  
   
   df <- chl_group %>% filter(group_id == group)
   
@@ -126,9 +125,8 @@ for (group in group_info) {
   cl <- makeCluster(cores[1],type = core_type)
   registerDoParallel(cl)
   
-  output_path <- "/CCM/nonlinearity/CHL/"
+  output_path <- "save data file path"
   
-  #将寻theta函数历遍全数据
   theta_out=foreach(j = 1:nrow(plist),
                     .packages = c("rEDM","tidyverse",'lubridate'),
                     .combine=rbind,
@@ -147,8 +145,9 @@ for (group in group_info) {
   
 }
   
-  
-  
+
+
+
 
 
 
