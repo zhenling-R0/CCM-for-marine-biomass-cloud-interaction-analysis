@@ -1,5 +1,5 @@
 
-# packages
+##### packages
 packages=c('tidyverse','knitr','lubridate','rEDM',
            'doParallel','foreach','ggplot2', 'ggpubr', 'ggthemes', 'cowplot',
            'patchwork', 'grid', 'gridExtra','maps', 'scales', 'ggridges')
@@ -7,7 +7,7 @@ packages=c('tidyverse','knitr','lubridate','rEDM',
 lapply(packages, require, character.only=T)
 
 
-# parallel computing parameters
+##### parallel computing parameters
 cores_all=detectCores()
 cores=ifelse(cores_all<9,4,cores_all)
 core_type='PSOCK'
@@ -16,44 +16,36 @@ num_sample=100
 num_surr=100
 
 
+##### load data
+load("data file path/predata_for_CCM_data.RData") # output from 1.2 Nonlinearity_sig_and_select_ccm_data.R
+load("data file path/best_theta.RData") # output from 1.2 Nonlinearity_sig_and_select_ccm_data.R
 
-load("/share/home/zhenl/CCM/Dataset/predata_for_CCM_sciadv_range_new.RData")
-load("/share/home/zhenl/CCM/Dataset/best_theta_result_sciadv_range_new.RData")
-
-load("/share/home/zhenl/CCM/CCM_results/significant group CHL cause Nd and best tp sciadv range new filterSAZ.RData")
+load("CCM_results_save_path/significant group CHL cause Nd and best tp data.RData") # output from 2.1 CCM_sig_results.R
 
 
-
-######################################################### rbind E and theta ##############################################################################
-
+##### rbind E and theta
 E_smapc <- rename(E_smapc, group_id = id)
-
 
 CHL_E <- E_smapc %>% filter(dis == 'mean_chl_a')
 Nd_E <- E_smapc %>% filter(dis == 'Nd')
 
 CHL_cause_Nd_ccm_info <- unique(CHL_cause_Nd_group$group_id)
 
-
 standard_CHL_cause_Nd <- standard_nonlinear_data %>% filter(group_id %in% CHL_cause_Nd_ccm_info)
-
 
 CHL_effect_Nd_smap_data <- standard_CHL_cause_Nd %>% left_join(Nd_E, by = "group_id") %>% left_join(best_theta_Nd, by = "group_id") %>% 
   dplyr::select(c('date', 'lon_bin', 'lat_bin', 'group_id', 'mean_chl_a', 'Nd', 'E', 'theta'))
 
 
-
-
 save(CHL_effect_Nd_smap_data, E_smapc, lib_n, best_theta_CHL, best_theta_Nd,
-     file = "/share/home/zhenl/CCM/CCM_results/S_map/prepare for s_map data CHL long trends impact Nd sciadv range.RData")
+     file = "S_map_save_path/prepare for s_map data.RData")
 
 
-
-
-############################################################## Effect strength ################################################################################
+##### Effect strength 
 best_theta <- best_theta_Nd
 
 
+##### Function: Calculating Libsize for S-map
 fn_n_lib = function(data){
   
   df = data
@@ -68,6 +60,7 @@ fn_n_lib = function(data){
 }
 
 
+##### Function: estimating the causal effect by multivariate S-map
 fn_smapc=function(data,id,plt,dis,tp_value){
   
   E=E_smapc[E_smapc[,'group_id']==id & E_smapc[,'dis']==dis,'E']
@@ -124,9 +117,8 @@ fn_smapc=function(data,id,plt,dis,tp_value){
 }
 
 
-
+##### according the grid cells output results
 group_info <- unique(CHL_effect_Nd_smap_data$group_id)
-
 
 for(group in group_info){
   
@@ -143,7 +135,7 @@ for(group in group_info){
   cl <- makeCluster(cores[1],type = core_type)
   registerDoParallel(cl)
   
-  output_path <- "/share/home/zhenl/CCM/CCM_results/S_map/CHL_affect_Nd/"
+  output_path <- "S_map_save_path/CHL_affect_Nd/"
   
   C_out=foreach(i = 1:nrow(plist),
                 .packages = c("rEDM","tidyverse","lubridate"),
@@ -153,7 +145,7 @@ for(group in group_info){
                   C_out=plist[i,] %>% pmap_df(fn_smapc)
                 }
   
-  file_name <- paste0("Group_", group, "_", "CHL_affect_Nd_smap_sciadv_range", ".RData")
+  file_name <- paste0("Group_", group, "_", "CHL_affect_Nd_smap", ".RData")
   save(C_out, file = file.path(output_path, file_name))
   
   rm(C_out, plist, A_data)
@@ -163,10 +155,5 @@ for(group in group_info){
   stopCluster(cl)
   
 }
-
-
-
-
-
 
 
