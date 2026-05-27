@@ -108,7 +108,8 @@ fn_theta_justY_surr=function(data, id, dis, theta){
 }
 
 
-#according the grid cells output results: Taking Chl-a as an example, if the variables are changed, the corresponding dataset (e.g., df = chl_group/Nd_group/your_data), dis, output file_name, and the output_path should be modified.
+##### according the grid cells output results: Taking Chl-a as an example. 
+##### If the variables are changed, the corresponding dataset (e.g., df = chl_group/Nd_group/your_data), dis, output file_name, and the output_path should be modified.
 group_info <- unique(chl_group$group_id)
 
 for (group in group_info) {
