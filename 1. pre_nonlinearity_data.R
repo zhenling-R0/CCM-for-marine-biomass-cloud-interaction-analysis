@@ -17,7 +17,7 @@ num_surr=100
 
 
 ##### load data
-load("your file path/Dataset_names.RData")
+load("Dataset/CHL_Nd_ocean_fulldata_sciadv_range_new.RData")
 
 df <- CHL_Nd_ocean_fulldata_new 
 dfA=df
@@ -31,18 +31,8 @@ df_smapc=dfA %>% dplyr::group_by(group_id) %>%
   ungroup()
 
 
-##### filter cloud properties data
-dfB=df
-
-
-##### normalization of variables
-dfB_smapc=dfB %>% dplyr::group_by(group_id) %>%
-  mutate_at(5:ncol(.),normFunc) %>%
-  ungroup()
-
-
 ##### select variables for calculating theta
-df_cloud_chl <- dfB_smapc %>% 
+df_cloud_chl <- df_smapc %>% 
   mutate_at(vars(mean_chl_a,Nd), ~{attributes(.) <- NULL; .}) %>%
   gather(key, value, -c(date, lon_bin, lat_bin,group_id))  
 
@@ -70,7 +60,7 @@ lib_n=plist %>% pmap_df(fn_n_lib)
 
 
 ##### Function: Determine optimal E for the system by each grid cell
-fn_E_smapc=function(data,id,y){
+fn_E_smapc <- function(data,id,y){
   
   df=data %>%
     filter(group_id == id) %>%
@@ -79,16 +69,16 @@ fn_E_smapc=function(data,id,y){
   
   df <- df[order(df$date), ]
   
-  lib = lib_n %>%
+  lib <- lib_n %>%
     filter(group_id == id) %>%
     dplyr::select(c("star", "lib"))
   
-  pred = lib_n %>%
+  pred <- lib_n %>%
     filter(group_id == id) %>%
     dplyr::select(c("pred", "lib_out"))
   
   
-  E=EmbedDimension(dataFrame=df,
+  E <- EmbedDimension(dataFrame=df,
                    lib=lib,
                    pred=pred,
                    columns=y, target=y,
@@ -101,17 +91,17 @@ fn_E_smapc=function(data,id,y){
 plist=list(data=list(df_smapc),y=c('mean_chl_a', 'Nd'), id=unique(dfA$group_id)) %>%
   cross_df()
 
-E_smapc_out=plist %>% pmap_df(fn_E_smapc)
+E_smapc_out <- plist %>% pmap_df(fn_E_smapc)
 
-E_smapc =E_smapc_out %>% filter(E %in% 2:9) %>%
+E_smapc <- E_smapc_out %>% filter(E %in% 2:9) %>%
   group_by(dis, id) %>%
   filter(rho==max(rho))  %>%
   filter(rho>0) %>%
   as.data.frame() 
 
-useful_E_smpac_info <- distinct(E_smapc, dis, id)
-useful_E_smpac_info <- rename(useful_E_smpac_info, key = dis)
-useful_E_smpac_info <- rename(useful_E_smpac_info, group_id = id)
+useful_E_smpac_info <- E_smapc %>% 
+  distinct(dis, id) %>%
+  rename(key = dis, group_id = id)
 
 
 ##### filter data for generating surrogate data
@@ -148,24 +138,18 @@ fn_id_spar=function(id,keys){
    
   spars <- seq(0, 1.5, by = 0.1)
   
- 
-  ss <- rep(0, length(spars))
   
-  
-  ss=foreach(i = 1:length(spars),
-             # .packages = c("rEDM","tidyverse"),
-             # .export=c('num_sample','num_surr'),
+  ss <- foreach(i = 1:length(spars),
              .combine=rbind,
              .inorder=FALSE)  %dopar% {
-               targetCol = paste("T", i, sep = "")
-               ss[i] <- splineres(spars[i])
+               splineres(spars[i])
              }
   
-  spar=spars[which.min(ss)]
-  data.frame(group_id=id,plt=keys,spar)
+  spar <- spars[which.min(ss)]
+  data.frame(group_id=id, plt=keys, spar)
 }
 
-plist <- rename(useful_E_smpac_info, id = group_id, keys=key)
+plist <- useful_E_smpac_info %>% rename(id = group_id, keys = key)
 
 cl <- makeCluster(cores[1],type = core_type)
 registerDoParallel(cl)
@@ -176,7 +160,7 @@ stopCluster(cl)
 
 
 ##### Calculate alpha：the additive noise
-yearmonth_anom <- function(t,x,spars){
+yearmonth_anom <- function(t, x, spars){
   # t: date formatted with POSIXt
   # x: time-series values to compute seasonal mean and anomaly
   dmon <- as.numeric(strftime(t, format = "%m"))  
@@ -188,39 +172,39 @@ yearmonth_anom <- function(t,x,spars){
   xsp <- smooth.spline(dmon_sm, y = x_sm, w = NULL,
                        spar = spars, cv = NA,
                        all.knots = TRUE,keep.data = TRUE, df.offset = 0)
-  xbar <- data.frame(t=t,dmon=dmon) %>%
+  xbar <- data.frame(t=t, dmon=dmon) %>%
     left_join(data.frame(dmon=xsp$x,xbar=xsp$y),by='dmon') %>%
     dplyr::select(xbar)
-  out = data.frame(t=t,mean=xbar,anomaly=(x - xbar))
+
+  out = data.frame(t=t, mean=xbar, anomaly=(x - xbar))
   names(out) <- c('date','mean','anomaly')
   return(out)
 }
 
 fn_anomaly=function(id,plts){
-  vec_t=df_cloud_chl_part %>%
+  vec_t <- df_cloud_chl_part %>%
     ungroup() %>%
     filter(group_id==id & key==plts) %>%
     arrange(date) %>%
     dplyr::select(date) %>% pull()
   
-  vec_x=df_cloud_chl_part %>%
+  vec_x <- df_cloud_chl_part %>%
     ungroup() %>%
     filter(group_id==id & key==plts) %>%
     arrange(date) %>%
     dplyr::select(value) %>% pull()
   
-  spars=cloud_chl_spar %>% filter(group_id==id & plt==plts) %>%
+  spars <- cloud_chl_spar %>% filter(group_id==id & plt==plts) %>%
     dplyr::select(spar) %>% pull()
   
-  df_9=yearmonth_anom(vec_t,vec_x,spars)
-  sd=sd(df_9$anomaly,na.rm=TRUE)
-  data.frame(id,plt=plts,spar=spars,sd=sd)
+  df_9 <- yearmonth_anom(vec_t, vec_x, spars)
+  sd <- sd(df_9$anomaly, na.rm=TRUE)
+  data.frame(id, plt=plts, spar=spars, sd=sd)
 }
 
-plist <- rename(useful_E_smpac_info, id = group_id, plts=key)
+plist <- useful_E_smpac_info %>% rename(id = group_id, plts=key)
 
-sd_data_cloud_chl=plist %>% pmap_df(fn_anomaly) 
-
+sd_data_cloud_chl <- plist %>% pmap_df(fn_anomaly) 
 
 
 ##################################################################### Filter valid E ########################################################################
@@ -230,12 +214,16 @@ chl_info <- useful_E_smpac_info %>% filter(key=="mean_chl_a")
 Nd_info <- useful_E_smpac_info %>% filter(key=="Nd")
 
 
-chl_group <- df_smapc %>% semi_join(chl_info, by = "group_id") %>% dplyr::select("date", "lon_bin", "lat_bin", "group_id", "mean_chl_a")
-Nd_group <- df_smapc %>% semi_join(Nd_info, by = "group_id") %>% dplyr::select("date", "lon_bin", "lat_bin", "group_id", "Nd")
+chl_group <- df_smapc %>% semi_join(chl_info, by = "group_id") %>% 
+  dplyr::select("date", "lon_bin", "lat_bin", "group_id", "mean_chl_a")
+
+Nd_group <- df_smapc %>% semi_join(Nd_info, by = "group_id") %>% 
+  dplyr::select("date", "lon_bin", "lat_bin", "group_id", "Nd")
 
 
 
-save(lib_n, E_smapc, df_cloud_chl_part, sd_data_cloud_chl, df_smapc, useful_E_smpac_info, chl_group,Nd_group,
+save(lib_n, E_smapc, df_cloud_chl_part, sd_data_cloud_chl, df_smapc, 
+  useful_E_smpac_info, chl_group, Nd_group,
      file = "save data file path/predata for nonlinearity data.RData")
 
 

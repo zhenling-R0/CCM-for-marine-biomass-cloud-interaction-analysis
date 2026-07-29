@@ -23,8 +23,8 @@ load("data file path/predata_for_CCM_data.RData")
 ################################################################# surrogate data ###############################################################
 
 
-fn_surr_data=function(data,id,plts, tp_value){
-  df=data %>%
+fn_surr_data <- function(data,id,plts, tp_value){
+  df <- data %>%
     filter(group_id==id) %>%
     mutate(plt=lag(.data[[plts]],-tp_value)) %>%
     filter(!(is.na(plt))) %>%
@@ -36,16 +36,16 @@ fn_surr_data=function(data,id,plts, tp_value){
     dplyr::select(sd) %>% pull()
   
   set.seed(2024)
-  surr_data=
-    SurrogateData(unlist(df[,"plt"]), 
-                  method = "seasonal",
-                  T_period = 7,
-                  num_surr = num_surr,
-                  alpha = alpha) %>%
+  surr_data <- SurrogateData(
+    unlist(df[,"plt"]), 
+    method = "seasonal",
+    T_period = 7,
+    num_surr = num_surr,
+    alpha = alpha) %>%
     as.data.frame()
   
-  df=df %>% dplyr::select(-"plt")
-  surrA=bind_cols(df,surr_data)
+  df <- df %>% dplyr::select(-"plt")
+  bind_cols(df,surr_data)
 }
 
 
@@ -56,12 +56,8 @@ fn_surr_data=function(data,id,plts, tp_value){
 df_smapc = standard_nonlinear_data
 
 
-##### load data to output surrogate data (delete response variable)
-dfB_smapc <- df_smapc %>% dplyr::select(-c('Nd'))
-
-
 ##### Function: CCM test with surrogate test
-fn_surr_ccm=function(data,id,x,y,tp_value){
+fn_surr_ccm <- function(data,id,x,y,tp_value){
   
   df=data %>%
     filter(group_id==id) %>%
@@ -77,10 +73,7 @@ fn_surr_ccm=function(data,id,x,y,tp_value){
   
   names(all_data) = c("date", 'V1', y, paste0("V", 2:(num_surr+1)))
   
-  
-  m=nrow(all_data) %>% as.data.frame()
-  
-  
+
   rho_surr <- NULL
   
   for (i in 1:(num_surr+1)) {
@@ -93,8 +86,8 @@ fn_surr_ccm=function(data,id,x,y,tp_value){
                   sample = num_sample,
                   seed=2024)
     col = paste(y, ":", targetCol, sep = "") 
-    dat=ccm_out %>% dplyr::select(LibSize,col)
-    names(dat)=c("lib","rho")
+    dat <- ccm_out %>% dplyr::select(LibSize,col)
+    names(dat) <- c("lib","rho")
     test1=mutate(dat,i=i,dis=y,plt=x,E=E,
                  tp_value=tp_value,group_id=id)
     rho_surr <- rbind(rho_surr,test1)
@@ -130,7 +123,6 @@ output_path <- "CCM results save path/obs/"
 ccm_out=foreach(j = 1:nrow(plist),
                 .packages = c("rEDM","tidyverse"),
                 .combine=rbind,
-                # .export='num_sample',
                 .inorder=FALSE)  %dopar% {
                   ccm_out=plist[j,] %>% pmap_df(fn_surr_ccm)
                 }

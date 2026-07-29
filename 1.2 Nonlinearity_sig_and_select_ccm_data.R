@@ -33,11 +33,11 @@ for(num in seq_along(chl_RData_files)){
   
   load(chl_RData_files[num])
   
-  theta_raw <- theta_out  %>% filter(i==1) 
-  theta_raw = theta_raw %>% group_by(dis, group_id) %>% dplyr::mutate(delta_rho = rho-rho[which(theta==0)])
+  theta_raw <- theta_out  %>% filter(i==1) %>% 
+    group_by(dis, group_id) %>% dplyr::mutate(delta_rho = rho-rho[which(theta==0)])
   
-  theta_surr <- theta_out %>% filter(!i==1)
-  theta_surr = theta_surr %>% group_by(i, group_id, dis) %>% dplyr::mutate(delta_rho = rho-rho[which(theta==0)])
+  theta_surr <- theta_out %>% filter(!i==1) %>% 
+    group_by(i, group_id, dis) %>% dplyr::mutate(delta_rho = rho-rho[which(theta==0)])
   
   
   
@@ -112,7 +112,8 @@ for(num in seq_along(Nd_RData_files)){
   
   
   
-  theta_surr_95th <- theta_surr_useful %>% group_by(dis, group_id, theta) %>% arrange(delta_rho) %>% dplyr::slice(ceiling(n() * 0.95)) %>%
+  theta_surr_95th <- theta_surr_useful %>% group_by(dis, group_id, theta) %>% 
+    arrange(delta_rho) %>% dplyr::slice(ceiling(n() * 0.95)) %>%
     as.data.frame() %>% ungroup()
   
   

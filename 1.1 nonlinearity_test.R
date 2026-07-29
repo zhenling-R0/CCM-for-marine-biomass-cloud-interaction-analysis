@@ -26,8 +26,8 @@ load("save data file path/predata for nonlinearity data.RData")
 
 
 ##### surrogate data
-fn_surr_data=function(data,id,plts, tp_value){
-  df=data %>%
+fn_surr_data <- function(data,id,plts, tp_value){
+  df <- data %>%
     filter(group_id==id) %>%
     mutate(plt=lag(.data[[plts]],-tp_value)) %>%
     filter(!(is.na(plt))) %>%
@@ -35,11 +35,11 @@ fn_surr_data=function(data,id,plts, tp_value){
   
   df<- df[order(df$date), ]
   
-  alpha=sd_data_cloud_chl %>% filter(id==id & plt==plts) %>%
+  alpha <- sd_data_cloud_chl %>% filter(id==id & plt==plts) %>%
     dplyr::select(sd) %>% pull()
   
   set.seed(2024)
-  surr_data=
+  surr_data <-
     SurrogateData(unlist(df[,"plt"]), 
                   method = "seasonal",
                   T_period = 7,
@@ -48,33 +48,33 @@ fn_surr_data=function(data,id,plts, tp_value){
     as.data.frame()
   
   df=df %>% dplyr::select(-"plt")
-  surrA=bind_cols(df,surr_data)
+  bind_cols(df,surr_data)
 }
 
 
 ##### Function: Nonlinearity test by S-map with seasonal surrogate data
-fn_theta_justY_surr=function(data, id, dis, theta){
+fn_theta_justY_surr <- function(data, id, dis, theta){
   
-  E=E_smapc[E_smapc[,'id']==id & E_smapc[,'dis']==dis,'E']
+  E <- E_smapc[E_smapc[,'id']==id & E_smapc[,'dis']==dis,'E']
   
-  df=data %>%
+  df <- data %>%
     filter(group_id==id) %>%
     dplyr::select(date,dis)
   
   df<- df[order(df$date), ]
   
   
-  lib = lib_n %>%
+  lib <- lib_n %>%
     filter(group_id==id) %>%
     dplyr::select(c("star", "lib"))
   
-  pred = lib_n %>%
+  pred <- lib_n %>%
     filter(group_id==id) %>%
     dplyr::select(c("pred", "lib_out"))
   
   surr_data <- fn_surr_data(data,id,dis,0)
   
-  all_data <- df %>% left_join(surr_data,by="date") %>% arrange(date)
+  all_data <- df %>% left_join(surr_data, by="date") %>% arrange(date)
   
   names(all_data) = c("date", "V1", paste0("V", 2:(num_surr+1)))
   
